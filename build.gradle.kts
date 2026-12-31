@@ -39,7 +39,7 @@ allprojects {
     }
 }
 
-    afterEvaluate {
+afterEvaluate {
     forImmediateSubProjects(":platforms") {
         configureDistribution()
     }
