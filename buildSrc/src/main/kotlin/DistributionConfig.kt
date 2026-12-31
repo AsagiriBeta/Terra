@@ -2,7 +2,10 @@ import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
 import io.papermc.paperweight.util.path
 import java.io.File
 import java.io.FileWriter
-import java.net.URL
+import java.net.URI
+import java.security.MessageDigest
+import java.util.HexFormat
+import java.util.zip.ZipFile
 import java.nio.file.FileSystems
 import java.nio.file.Path
 import org.gradle.api.DefaultTask
@@ -51,18 +54,27 @@ fun Project.configureDistribution() {
             try {
                 file("${buildDir}/resources/main/packs/").deleteRecursively()
                 file("${buildDir}/resources/main/metapacks/").deleteRecursively()
-                val overworldPackUrl =
-                    URL("https://github.com/PolyhedralDev/TerraOverworldConfig/releases/download/" + Versions.Terra.overworldConfig + "/Overworld.zip")
-                val reimagENDPackUrl =
-                    URL("https://github.com/PolyhedralDev/ReimagEND/releases/download/" + Versions.Terra.reimagENDConfig + "/ReimagEND.zip")
-                val tartarusPackUrl =
-                    URL("https://github.com/PolyhedralDev/Tartarus/releases/download/" + Versions.Terra.tartarusConfig + "/Tartarus.zip")
-                val defaultPackUrl =
-                    URL("https://github.com/PolyhedralDev/DefaultMetapack/releases/download/" + Versions.Terra.defaultConfig + "/default.zip")
-                downloadPack(overworldPackUrl, project)
-                downloadPack(reimagENDPackUrl, project)
-                downloadPack(tartarusPackUrl, project)
-                downloadPack(defaultPackUrl, project, true)
+                val archive = temporaryDir.resolve("packs.jar")
+                val connection = URI(Versions.Terra.packArchive).toURL().openConnection()
+                connection.connectTimeout = 30000
+                connection.readTimeout = 120000
+                connection.getInputStream().use { input ->
+                    archive.outputStream().use { input.copyTo(it) }
+                }
+                val digest = MessageDigest.getInstance("SHA-256").digest(archive.readBytes())
+                check(HexFormat.of().formatHex(digest) == Versions.Terra.packArchiveSha256) {
+                    "Unexpected Terra pack archive checksum"
+                }
+                ZipFile(archive).use { zip ->
+                    for (path in listOf("packs/Overworld.zip", "packs/ReimagEND.zip", "packs/Tartarus.zip", "metapacks/default.zip")) {
+                        val entry = requireNotNull(zip.getEntry(path)) { "Missing $path" }
+                        val target = file("${buildDir}/resources/main/$path")
+                        target.parentFile.mkdirs()
+                        zip.getInputStream(entry).use { input ->
+                            target.outputStream().use { input.copyTo(it) }
+                        }
+                    }
+                }
             } catch (e: Exception) {
                 throw GradleException("Failed to download default Terra config packs", e)
             }
@@ -181,14 +193,6 @@ fun Project.configureDistribution() {
     tasks.named<DefaultTask>("build") {
         dependsOn(tasks["shadowJar"])
     }
-}
-
-fun downloadPack(packUrl: URL, project: Project, metapack: Boolean = false) {
-    val fileName = packUrl.file.substring(packUrl.file.lastIndexOf("/"))
-    val resourceType = if (metapack) "metapacks" else "packs"
-    val file = File("${project.buildDir}/resources/main/${resourceType}/${fileName}")
-    file.parentFile.mkdirs()
-    file.outputStream().write(packUrl.readBytes())
 }
 
 fun Project.getJarTask() = tasks.named("shadowJar").get() as ShadowJar

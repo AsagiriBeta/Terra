@@ -1,9 +1,8 @@
 object Versions {
     object Terra {
-        const val overworldConfig = "latest"
-        const val reimagENDConfig = "latest"
-        const val tartarusConfig = "latest"
-        const val defaultConfig = "latest"
+        // Upstream latest packs require the 26.3 attribute addons.
+        const val packArchive = "https://github.com/AsagiriBeta/Terra/releases/download/bukkit-1/Terra-bukkit-7.0.0-BETA%2B46e77ac77-shaded.jar"
+        const val packArchiveSha256 = "f8ca8b168ba72f11489e2f438d7409e2354cfa8b1ac07487fc9266f6d1c2295f"
     }
     
     object Libraries {
