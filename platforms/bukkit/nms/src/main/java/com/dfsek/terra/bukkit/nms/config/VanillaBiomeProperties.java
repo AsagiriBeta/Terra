@@ -18,6 +18,15 @@ import com.dfsek.terra.api.properties.Properties;
 
 
 public class VanillaBiomeProperties implements ConfigTemplate, Properties {
+    // Opt in per biome: use its actual registry entry including features, tags and spawns.
+    @Value("minecraft.use-vanilla-biome")
+    @Default
+    private boolean useVanillaBiome = false;
+
+    public boolean useVanillaBiome() {
+        return useVanillaBiome;
+    }
+
     @Value("colors.grass")
     @Default
     private Integer grassColor = null;

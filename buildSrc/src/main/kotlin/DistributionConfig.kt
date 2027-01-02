@@ -54,19 +54,22 @@ fun Project.configureDistribution() {
             try {
                 file("${buildDir}/resources/main/packs/").deleteRecursively()
                 file("${buildDir}/resources/main/metapacks/").deleteRecursively()
+                fun download(url: String, sha256: String, target: File) {
+                    val connection = URI(url).toURL().openConnection()
+                    connection.connectTimeout = 30000
+                    connection.readTimeout = 120000
+                    val bytes = connection.getInputStream().use { it.readBytes() }
+                    val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
+                    check(HexFormat.of().formatHex(digest) == sha256) { "Unexpected checksum for $url" }
+                    target.parentFile.mkdirs()
+                    target.writeBytes(bytes)
+                }
                 val archive = temporaryDir.resolve("packs.jar")
-                val connection = URI(Versions.Terra.packArchive).toURL().openConnection()
-                connection.connectTimeout = 30000
-                connection.readTimeout = 120000
-                connection.getInputStream().use { input ->
-                    archive.outputStream().use { input.copyTo(it) }
-                }
-                val digest = MessageDigest.getInstance("SHA-256").digest(archive.readBytes())
-                check(HexFormat.of().formatHex(digest) == Versions.Terra.packArchiveSha256) {
-                    "Unexpected Terra pack archive checksum"
-                }
+                download(Versions.Terra.packArchive, Versions.Terra.packArchiveSha256, archive)
+                download(Versions.Terra.overworldPack, Versions.Terra.overworldPackSha256,
+                    file("${buildDir}/resources/main/packs/Overworld.zip"))
                 ZipFile(archive).use { zip ->
-                    for (path in listOf("packs/Overworld.zip", "packs/ReimagEND.zip", "packs/Tartarus.zip", "metapacks/default.zip")) {
+                    for (path in listOf("packs/ReimagEND.zip", "packs/Tartarus.zip", "metapacks/default.zip")) {
                         val entry = requireNotNull(zip.getEntry(path)) { "Missing $path" }
                         val target = file("${buildDir}/resources/main/$path")
                         target.parentFile.mkdirs()

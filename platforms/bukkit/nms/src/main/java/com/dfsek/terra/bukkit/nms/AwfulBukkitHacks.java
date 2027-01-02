@@ -66,7 +66,15 @@ public class AwfulBukkitHacks {
 
                     VanillaBiomeProperties vanillaBiomeProperties = biome.getContext().get(VanillaBiomeProperties.class);
 
-                    Biome platform = NMSBiomeInjector.createBiome(biomeRegistry.get(vanillaMinecraftKey).orElseThrow().value(),
+                    Reference<Biome> vanilla = biomeRegistry.get(vanillaMinecraftKey).orElseThrow();
+                    if(vanillaBiomeProperties.useVanillaBiome()) {
+                        // Use both original keys. A cloned biome does not pass vanilla placement filters.
+                        platformBiome.getContext().put(new BukkitBiomeInfo(vanillaBukkitKey));
+                        platformBiome.getContext().put(new NMSBiomeInfo(vanilla.key()));
+                        return;
+                    }
+
+                    Biome platform = NMSBiomeInjector.createBiome(vanilla.value(),
                         vanillaBiomeProperties);
 
                     Identifier delegateMinecraftKey = Identifier.fromNamespaceAndPath("terra",
